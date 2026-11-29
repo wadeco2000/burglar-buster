@@ -303,7 +303,16 @@ function drawShop(kind, x, y) {
       // top 10
       const { data:top, error:err2 } = await sb.from('scores').select('name,score').eq('mode',mode).order('score',{ascending:false}).limit(10);
       const rec = (top && top.length) ? top[0].score : '–'; const rEl = document.getElementById('hudRecord'); if (rEl) rEl.textContent = 'Record ' + String(rec);
-      const ul = document.getElementById('sideLB'); if (ul){ ul.innerHTML = (top||[]).map((r,i)=>`<li><span>${i+1}. ${r.name||'—'}</span><span>${r.score}</span></li>`).join(''); }
+      const ul = document.getElementById('sideLB');
+      if (ul){
+        // Names come from the shared scores table: text only, never HTML.
+        ul.replaceChildren(...(top||[]).map((r,i)=>{
+          const li=document.createElement('li');
+          const who=document.createElement('span'); who.textContent=`${i+1}. ${r.name||'—'}`;
+          const pts=document.createElement('span'); pts.textContent=String(r.score ?? '');
+          li.append(who, pts); return li;
+        }));
+      }
     }catch(e){ /*silent*/ }
   }
 
@@ -489,14 +498,16 @@ state.decoy={x:dx,y:dy,baseX:dx,baseY:dy,r, born, phase:(state.spawnCount||0)*1.
 
   async function renderLeaderboard(highlight){
     const list = await backend.load(state.mode);
-    ui.leaderTable.innerHTML="";
+    ui.leaderTable.replaceChildren();
     list.slice(0,20).forEach((row,i)=>{ const tr=document.createElement('tr'); if (highlight && row.name===highlight.name && row.score===highlight.score) tr.classList.add('you');
       const date=new Date(row.created_at||Date.now());
-      tr.innerHTML = `<td>${i+1}</td><td>${escapeHTML(row.name)}</td><td>${row.score}</td><td>${row.best_streak||""}</td><td>${row.seconds||""}</td><td>${date.toLocaleString()}</td>`;
+      // Every cell is set as text: rows come from the shared scores table.
+      [i+1, row.name, row.score, row.best_streak||"", row.seconds||"", date.toLocaleString()].forEach(v=>{
+        const td=document.createElement('td'); td.textContent=String(v ?? ''); tr.appendChild(td);
+      });
       ui.leaderTable.appendChild(tr);
     });
   }
-  function escapeHTML(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\\"/g,"&quot;").replace(/'/g,"&#39;"); }
 
   // Input
   document.addEventListener('keydown', e=>{
